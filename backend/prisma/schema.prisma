@@ -1,0 +1,471 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  active
+  deleted
+  hidden
+}
+
+enum ContentStatus {
+  active
+  deleted
+  hidden
+}
+
+enum NotificationType {
+  like
+  comment
+  follow
+  answer
+  system
+}
+
+model User {
+  id            String        @id @default(uuid())
+  email         String        @unique
+  passwordHash  String        @map("password_hash")
+  displayName   String        @map("display_name")
+  bio           String?
+  avatarUrl     String?       @map("avatar_url")
+  status        UserStatus    @default(active)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  // Refresh tokens for this user
+  refreshTokens RefreshToken[]
+
+  // Following relationships
+  following     UserFollow[]  @relation("Follower")
+  followers     UserFollow[]  @relation("Followee")
+
+  // Content
+  questions       Question[]
+  answers         Answer[]
+  comments        AnswerComment[]
+  agrees          AnswerAgree[]
+
+  // New: Articles & Columns
+  articles        Article[]
+  columns         Column[]
+  columnFollows   ColumnFollow[]
+
+  // New: Moments
+  moments         Moment[]
+  momentLikes     MomentLike[]
+  momentComments  MomentComment[]
+
+  // New: Notifications
+  notifications   Notification[]
+
+  // New: Messages
+  sentMessages      Message[] @relation("MessageSender")
+  receivedMessages  Message[] @relation("MessageRecipient")
+  conversations1    Conversation[] @relation("ConversationParticipant1")
+  conversations2    Conversation[] @relation("ConversationParticipant2")
+
+  // New: Collections
+  collections       Collection[]
+  collectionFolders CollectionFolder[]
+
+  // New: Question follows
+  questionFollows   QuestionFollow[]
+
+  // New: Article & Comment Likes
+  articleLikes      ArticleLike[]
+  articleComments   ArticleComment[]
+  commentLikes      CommentLike[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @map("expires_at")
+  isValid   Boolean  @default(true) @map("is_valid")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("refresh_tokens")
+}
+
+model UserFollow {
+  followerId  String   @map("follower_id")
+  followeeId  String   @map("followee_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee    User     @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@map("user_follows")
+}
+
+model Topic {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("topics")
+}
+
+model Question {
+  id                String        @id @default(uuid())
+  authorId          String        @map("author_id")
+  title             String
+  body              String
+  topics            String[]
+  agreeCountCached  Int           @default(0) @map("agree_count_cached")
+  viewCount         Int           @default(0) @map("view_count")
+  followerCount     Int           @default(0) @map("follower_count")
+  status            ContentStatus @default(active)
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  author            User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  answers           Answer[]
+  questionFollows   QuestionFollow[]
+
+  @@index([authorId])
+  @@index([createdAt])
+  @@index([status])
+  @@map("questions")
+}
+
+model Answer {
+  id                String          @id @default(uuid())
+  questionId        String          @map("question_id")
+  authorId          String          @map("author_id")
+  body              String
+  agreeCountCached  Int             @default(0) @map("agree_count_cached")
+  status            ContentStatus   @default(active)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  question          Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author            User            @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments          AnswerComment[]
+  agrees            AnswerAgree[]
+
+  @@index([questionId])
+  @@index([authorId])
+  @@index([agreeCountCached])
+  @@map("answers")
+}
+
+model AnswerComment {
+  id            String        @id @default(uuid())
+  answerId      String        @map("answer_id")
+  authorId      String        @map("author_id")
+  parentId      String?       @map("parent_id")
+  body          String
+  likeCount     Int           @default(0) @map("like_count")
+  status        ContentStatus @default(active)
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  answer        Answer        @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  author        User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent        AnswerComment? @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies       AnswerComment[] @relation("CommentReplies")
+  likes         CommentLike[]
+
+  @@index([answerId])
+  @@index([parentId])
+  @@map("answer_comments")
+}
+
+model CommentLike {
+  commentId String   @map("comment_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  comment   AnswerComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@map("comment_likes")
+}
+
+model AnswerAgree {
+  answerId  String   @map("answer_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  answer    Answer   @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([answerId, userId])
+  @@map("answer_agrees")
+}
+
+// ============================================
+// NEW MODELS
+// ============================================
+
+// ============ ARTICLE SYSTEM ============
+
+model Article {
+  id              String        @id @default(uuid())
+  authorId        String        @map("author_id")
+  columnId        String?       @map("column_id")
+  title           String
+  content         String
+  summary         String?
+  coverImage      String?       @map("cover_image")
+  topics          String[]
+  likeCount       Int           @default(0) @map("like_count")
+  commentCount    Int           @default(0) @map("comment_count")
+  viewCount       Int           @default(0) @map("view_count")
+  collectCount    Int           @default(0) @map("collect_count")
+  status          ContentStatus @default(active)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  author          User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  column          Column?       @relation(fields: [columnId], references: [id], onDelete: SetNull)
+  likes           ArticleLike[]
+  comments        ArticleComment[]
+
+  @@index([authorId])
+  @@index([columnId])
+  @@index([createdAt])
+  @@index([status])
+  @@map("articles")
+}
+
+model ArticleLike {
+  articleId String   @map("article_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, userId])
+  @@map("article_likes")
+}
+
+model ArticleComment {
+  id        String        @id @default(uuid())
+  articleId String        @map("article_id")
+  authorId  String        @map("author_id")
+  body      String
+  likeCount Int           @default(0) @map("like_count")
+  status    ContentStatus @default(active)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  article   Article       @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([articleId])
+  @@map("article_comments")
+}
+
+// ============ COLUMN SYSTEM ============
+
+model Column {
+  id              String        @id @default(uuid())
+  authorId        String        @map("author_id")
+  name            String
+  description     String
+  coverImage      String?       @map("cover_image")
+  articleCount    Int           @default(0) @map("article_count")
+  followerCount   Int           @default(0) @map("follower_count")
+  status          ContentStatus @default(active)
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  author          User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  articles        Article[]
+  followers       ColumnFollow[]
+
+  @@index([authorId])
+  @@map("columns")
+}
+
+model ColumnFollow {
+  columnId  String   @map("column_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  column    Column   @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([columnId, userId])
+  @@map("column_follows")
+}
+
+// ============ MOMENT SYSTEM ============
+
+model Moment {
+  id           String        @id @default(uuid())
+  authorId     String        @map("author_id")
+  content      String
+  images       String[]
+  likeCount    Int           @default(0) @map("like_count")
+  commentCount Int           @default(0) @map("comment_count")
+  status       ContentStatus @default(active)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  author       User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes        MomentLike[]
+  comments     MomentComment[]
+
+  @@index([authorId])
+  @@index([createdAt])
+  @@map("moments")
+}
+
+model MomentLike {
+  momentId  String   @map("moment_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  moment    Moment   @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([momentId, userId])
+  @@map("moment_likes")
+}
+
+model MomentComment {
+  id        String        @id @default(uuid())
+  momentId  String        @map("moment_id")
+  authorId  String        @map("author_id")
+  body      String
+  status    ContentStatus @default(active)
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  moment    Moment        @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([momentId])
+  @@map("moment_comments")
+}
+
+// ============ NOTIFICATION SYSTEM ============
+
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  type        NotificationType
+  actorId     String?          @map("actor_id")
+  targetType  String?          @map("target_type")
+  targetId    String?          @map("target_id")
+  message     String
+  isRead      Boolean          @default(false) @map("is_read")
+  createdAt   DateTime         @default(now()) @map("created_at")
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// ============ MESSAGE SYSTEM ============
+
+model Conversation {
+  id            String    @id @default(uuid())
+  participant1Id String   @map("participant1_id")
+  participant2Id String   @map("participant2_id")
+  lastMessageId String?   @map("last_message_id")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  participant1  User      @relation("ConversationParticipant1", fields: [participant1Id], references: [id], onDelete: Cascade)
+  participant2  User      @relation("ConversationParticipant2", fields: [participant2Id], references: [id], onDelete: Cascade)
+  messages      Message[]
+
+  @@unique([participant1Id, participant2Id])
+  @@index([participant1Id])
+  @@index([participant2Id])
+  @@map("conversations")
+}
+
+model Message {
+  id              String       @id @default(uuid())
+  conversationId  String       @map("conversation_id")
+  senderId        String       @map("sender_id")
+  recipientId     String       @map("recipient_id")
+  content         String
+  isRead          Boolean      @default(false) @map("is_read")
+  createdAt       DateTime     @default(now()) @map("created_at")
+
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender          User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient       User         @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([recipientId])
+  @@map("messages")
+}
+
+// ============ COLLECTION SYSTEM ============
+
+model CollectionFolder {
+  id          String       @id @default(uuid())
+  userId      String       @map("user_id")
+  name        String
+  description String?
+  isPublic    Boolean      @default(true) @map("is_public")
+  itemCount   Int          @default(0) @map("item_count")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collections Collection[]
+
+  @@index([userId])
+  @@map("collection_folders")
+}
+
+model Collection {
+  id          String            @id @default(uuid())
+  userId      String            @map("user_id")
+  folderId    String?           @map("folder_id")
+  targetType  String            @map("target_type")
+  targetId    String            @map("target_id")
+  createdAt   DateTime          @default(now()) @map("created_at")
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder      CollectionFolder? @relation(fields: [folderId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, targetType, targetId])
+  @@index([userId])
+  @@index([folderId])
+  @@map("collections")
+}
+
+// ============ QUESTION FOLLOW SYSTEM ============
+
+model QuestionFollow {
+  questionId String   @map("question_id")
+  userId     String   @map("user_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, userId])
+  @@map("question_follows")
+}

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知乎风格 - 近期热点</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f6f6f6;
+            color: #1a1a1a;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .content-section {
+            background: #fff;
+            border-radius: 4px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(26, 26, 26, 0.1);
+        }
+
+        .section-header {
+            margin-bottom: 20px;
+            border-bottom: 1px solid #f0f0f0;
+            padding-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        .question-list {
+            list-style: none;
+        }
+
+        .question-item {
+            display: flex;
+            align-items: flex-start;
+            padding: 16px 0;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.2s;
+        }
+
+        .question-item:last-child {
+            border-bottom: none;
+        }
+
+        .question-item:hover {
+            background-color: #fafafa;
+        }
+
+        .question-rank {
+            flex-shrink: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            color: #8590a6;
+            margin-right: 12px;
+        }
+
+        .question-rank.rank-1,
+        .question-rank.rank-2,
+        .question-rank.rank-3 {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ff8787 100%);
+            color: #fff;
+            border-radius: 4px;
+        }
+
+        .question-rank.rank-1 {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ff8787 100%);
+        }
+
+        .question-rank.rank-2 {
+            background: linear-gradient(135deg, #ffa94d 0%, #ffb366 100%);
+        }
+
+        .question-rank.rank-3 {
+            background: linear-gradient(135deg, #ffd43b 0%, #ffd84d 100%);
+        }
+
+        .question-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .question-title {
+            font-size: 16px;
+            font-weight: 500;
+            color: #1a1a1a;
+            text-decoration: none;
+            display: block;
+            margin-bottom: 8px;
+            line-height: 1.5;
+            transition: color 0.2s;
+        }
+
+        .question-title:hover {
+            color: #0066ff;
+        }
+
+        .question-meta {
+            font-size: 13px;
+            color: #8590a6;
+            display: flex;
+            gap: 12px;
+        }
+
+        .section-more {
+            display: inline-block;
+            margin-top: 16px;
+            color: #0066ff;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: opacity 0.2s;
+        }
+
+        .section-more:hover {
+            opacity: 0.8;
+        }
+
+        .highlight {
+            color: #ff6b6b;
+        }
+
+        .no-data {
+            text-align: center;
+            color: #8590a6;
+            padding: 40px 0;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px 0;
+            color: #8590a6;
+        }
+
+        .error-message {
+            background-color: #fff3cd;
+            border: 1px solid #ffc107;
+            color: #856404;
+            padding: 12px 16px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+        }
+
+        /* Topic Tags */
+        .topic-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .topic-tag {
+            background-color: #f0f2f5;
+            color: #646464;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            text-decoration: none;
+            transition: background-color 0.2s;
+        }
+
+        .topic-tag:hover {
+            background-color: #e1e4e8;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            background: #fff;
+            border-radius: 4px;
+            padding: 16px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(26, 26, 26, 0.1);
+        }
+
+        .control-panel button {
+            background-color: #0066ff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            margin-right: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.2s;
+        }
+
+        .control-panel button:hover {
+            background-color: #0052cc;
+        }
+
+        .control-panel button:active {
+            background-color: #003d99;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Control Panel for Testing -->
+        <div class="control-panel">
+            <button onclick="renderHotTopics()">刷新热点</button>
+            <button onclick="sortByAnswers()">按回答数排序</button>
+            <button onclick="sortByDate()">按时间排序</button>
+            <button onclick="testWithMockData()">使用模拟数据</button>
+        </div>
+
+        <!-- Error Message Area -->
+        <div id="error-container"></div>
+
+        <!-- Hot Topics Section -->
+        <section class="content-section" id="hot-topics">
+            <div class="section-header">
+                <h2 class="section-title">近期热点</h2>
+            </div>
+
+            <div class="question-list">
+                <div class="loading">正在加载热点问题...</div>
+            </div>
+
+            <a href="/questions" class="section-more">查看全部<span class="highlight">热点</span>问题 →</a>
+        </section>
+    </div>
+
+    <script>
+        // API Configuration
+        const API_BASE_URL = 'http://localhost:3000/v1';
+
+        /**
+         * Format large numbers for display (e.g., 1234567 -> "123 万")
+         */
+        function formatNumber(num) {
+            if (num >= 10000) {
+                return Math.floor(num / 10000) + ' 万';
+            }
+            return num.toString();
+        }
+
+        /**
+         * Escape HTML to prevent XSS attacks
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * Calculate mock metrics based on actual data
+         * In production, these should come from backend analytics
+         */
+        function calculateMetrics(question) {
+            const baseViews = (question.answerCount || 0) * 15000;
+            const baseFollows = (question.answerCount || 0) * 150;
+
+            return {
+                views: formatNumber(baseViews + Math.floor(Math.random() * 100000)),
+                follows: formatNumber(baseFollows + Math.floor(Math.random() * 500)),
+                answers: question.answerCount || 0
+            };
+        }
+
+        /**
+         * Create HTML for a single question item
+         */
+        function createQuestionItemHTML(question, index) {
+            const rank = index + 1;
+            const rankClass = rank <= 3 ? `rank-${rank}` : '';
+            const metrics = calculateMetrics(question);
+
+            // Create topic tags if available
+            let topicTagsHTML = '';
+            if (question.topics && question.topics.length > 0) {
+                topicTagsHTML = `
+                    <div class="topic-tags">
+                        ${question.topics.map(topic =>
+                            `<a href="/topics/${encodeURIComponent(topic)}" class="topic-tag">${escapeHtml(topic)}</a>`
+                        ).join('')}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="question-item">
+                    <span class="question-rank ${rankClass}">${rank}</span>
+                    <div class="question-content">
+                        <a href="/questions/${question.id}" class="question-title">${escapeHtml(question.title)}</a>
+                        <div class="question-meta">
+                            <span>${metrics.views} 浏览</span>
+                            <span>${metrics.follows} 关注</span>
+                            <span>${metrics.answers} 回答</span>
+                        </div>
+                        ${topicTagsHTML}
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * Display error message
+         */
+        function showError(message) {
+            const errorContainer = document.getElementById('error-container');
+            errorContainer.innerHTML = `
+                <div class="error-message">
+                    ⚠️ ${escapeHtml(message)}
+                </div>
+            `;
+            setTimeout(() => {
+                errorContainer.innerHTML = '';
+            }, 5000);
+        }
+
+        /**
+         * Fetch questions from backend
+         */
+        async function fetchQuestions(limit = 10) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/questions?limit=${limit}&offset=0`);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                return data.data || [];
+            } catch (error) {
+                console.error('Error fetching questions:', error);
+                showError(`无法加载问题列表: ${error.message}`);
+                return [];
+            }
+        }
+
+        /**
+         * Render hot topics to DOM
+         */
+        async function renderHotTopics() {
+            const questionListContainer = document.querySelector('#hot-topics .question-list');
+
+            // Show loading state
+            questionListContainer.innerHTML = '<div class="loading">正在加载热点问题...</div>';
+
+            const questions = await fetchQuestions(10);
+
+            if (questions.length === 0) {
+                questionListContainer.innerHTML = '<p class="no-data">暂无热点问题</p>';
+                return;
+            }
+
+            // Generate HTML for all questions
+            const questionsHTML = questions.map((question, index) =>
+                createQuestionItemHTML(question, index)
+            ).join('');
+
+            // Update DOM
+            questionListContainer.innerHTML = questionsHTML;
+        }
+
+        /**
+         * Sort by number of answers
+         */
+        async function sortByAnswers() {
+            const questionListContainer = document.querySelector('#hot-topics .question-list');
+            questionListContainer.innerHTML = '<div class="loading">正在排序...</div>';
+
+            const questions = await fetchQuestions(10);
+            const sorted = questions.sort((a, b) => (b.answerCount || 0) - (a.answerCount || 0));
+
+            const questionsHTML = sorted.map((question, index) =>
+                createQuestionItemHTML(question, index)
+            ).join('');
+
+            questionListContainer.innerHTML = questionsHTML;
+        }
+
+        /**
+         * Sort by creation date
+         */
+        async function sortByDate() {
+            const questionListContainer = document.querySelector('#hot-topics .question-list');
+            questionListContainer.innerHTML = '<div class="loading">正在排序...</div>';
+
+            const questions = await fetchQuestions(10);
+            const sorted = questions.sort((a, b) =>
+                new Date(b.createdAt) - new Date(a.createdAt)
+            );
+
+            const questionsHTML = sorted.map((question, index) =>
+                createQuestionItemHTML(question, index)
+            ).join('');
+
+            questionListContainer.innerHTML = questionsHTML;
+        }
+
+        /**
+         * Test with mock data (for demonstration)
+         */
+        function testWithMockData() {
+            const mockQuestions = [
+                {
+                    id: '1',
+                    title: '《繁花》剧组发声明，称古二为一己私欲泄愤，非法录音且存大量失实已取证，如何看待这一回应？能挽回口碑吗？',
+                    topics: ['娱乐', '影视'],
+                    answerCount: 621,
+                    createdAt: new Date().toISOString()
+                },
+                {
+                    id: '2',
+                    title: '如何看待小鹏发布女机器人，引发大量小红书女性用户公开抗议抵制？',
+                    topics: ['科技', '人工智能'],
+                    answerCount: 602,
+                    createdAt: new Date().toISOString()
+                },
+                {
+                    id: '3',
+                    title: 'TypeScript 和 JavaScript 的主要区别是什么？',
+                    topics: ['TypeScript', 'JavaScript', '编程'],
+                    answerCount: 156,
+                    createdAt: new Date().toISOString()
+                },
+                {
+                    id: '4',
+                    title: 'NestJS 适合用于大型企业级应用吗？',
+                    topics: ['NestJS', 'Node.js', '后端开发'],
+                    answerCount: 95,
+                    createdAt: new Date().toISOString()
+                }
+            ];
+
+            const questionListContainer = document.querySelector('#hot-topics .question-list');
+            const questionsHTML = mockQuestions.map((question, index) =>
+                createQuestionItemHTML(question, index)
+            ).join('');
+
+            questionListContainer.innerHTML = questionsHTML;
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            renderHotTopics();
+
+            // Auto-refresh every 5 minutes
+            setInterval(renderHotTopics, 5 * 60 * 1000);
+        });
+    </script>
+</body>
+</html>
